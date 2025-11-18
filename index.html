@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D 樱花漫舞相册</title>
+    <style>
+        /* === 基础样式 === */
+        body {
+            margin: 0;
+            padding: 0;
+            /* 背景：温馨的粉紫暗调 */
+            background: radial-gradient(circle, #3a1c38 0%, #1a0a18 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            font-family: sans-serif;
+            perspective: 800px;
+        }
+
+        /* === 樱花样式 === */
+        .sakura {
+            position: absolute;
+            background: linear-gradient(120deg, #ffc1e0, #ff9a9e);
+            border-radius: 100% 0 100% 0;
+            opacity: 0.8;
+            pointer-events: none;
+            z-index: 20; 
+            box-shadow: 0 0 5px rgba(255, 193, 224, 0.5);
+            animation: fall linear forwards; 
+        }
+
+        @keyframes fall {
+            0% {
+                opacity: 0;
+                transform: translate3d(0, 0, 0) rotate(0deg);
+            }
+            10% {
+                opacity: 0.9;
+            }
+            100% {
+                opacity: 0;
+                transform: translate3d(var(--end-x), var(--end-y), 0) rotate(720deg); 
+            }
+        }
+
+        /* === 3D 场景容器 === */
+        .scene {
+            width: 200px;
+            height: 200px;
+            perspective: 1200px;
+            position: relative;
+            z-index: 10;
+            transform-style: preserve-3d;
+        }
+
+        /* === 旋转的核心容器 === */
+        .carousel {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            transform-style: preserve-3d;
+            transition: transform 1s ease-in-out;
+            animation: spin 20s infinite linear; 
+        }
+
+        /* === 图片卡片 === */
+        .card {
+            position: absolute;
+            width: 200px;
+            height: 200px;
+            left: 0;
+            top: 0;
+            border: 2px solid rgba(255, 192, 203, 0.6);
+            box-shadow: 0 0 15px rgba(255, 20, 147, 0.5);
+            border-radius: 12px;
+            overflow: hidden;
+            backface-visibility: visible; 
+            background: rgba(255,255,255,0.05);
+            transition: transform 1s;
+        }
+
+        .card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            pointer-events: none;
+        }
+
+        @keyframes spin {
+            from { transform: rotateY(0deg); }
+            to { transform: rotateY(360deg); }
+        }
+
+        /* === 爱心 Canvas === */
+        #heart-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1; 
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        /* === 音乐按钮 === */
+        #music-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #ffc1e0;
+            color: #ffc1e0;
+            padding: 10px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: 0.3s;
+        }
+        #music-btn:hover {
+            background: rgba(255, 193, 224, 0.3);
+        }
+
+        .instruction {
+            position: absolute;
+            bottom: 40px;
+            color: rgba(255, 193, 224, 0.8);
+            font-size: 14px;
+            letter-spacing: 2px;
+            z-index: 100;
+            text-shadow: 0 0 5px #ff1493;
+            animation: breathe 3s infinite;
+        }
+        
+        @keyframes breathe {
+            0%, 100% { opacity: 0.6; }
+            50% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <audio id="bgm" loop>
+        <source src="Eric周兴哲 - 终于等到你.m4a" type="audio/mpeg">
+    </audio>
+    <button id="music-btn">🎵 播放音乐</button>
+
+    <canvas id="heart-canvas"></canvas>
+
+    <div class="scene" id="scene">
+        <div class="carousel" id="carousel"></div>
+    </div>
+
+    <script>
+        // ==========================================
+        // [配置] 图片
+        // ==========================================
+        const imgUrls = [
+            './1.jpg',   
+            './2.jpg',  
+            './3.jpg',  
+            './4.jpg',  
+            './5.jpg',  
+            './6.jpg',  
+        ];
+
+        // ==========================================
+        // 1. 满屏飘舞樱花
+        // ==========================================
+        function spawnSakura(isInitial = false) {
+            const sakura = document.createElement('div');
+            sakura.classList.add('sakura');
+            const size = Math.random() * 12 + 8 + 'px';
+            sakura.style.width = size;
+            sakura.style.height = size;
+            let startLeft, startTop;
+            if (isInitial) {
+                startLeft = Math.random() * 100 + 'vw';
+                startTop = Math.random() * 100 + 'vh';
+            } else {
+                startLeft = Math.random() * 100 + 'vw';
+                startTop = -50 + 'px'; 
+            }
+            sakura.style.left = startLeft;
+            sakura.style.top = startTop;
+            const duration = Math.random() * 5 + 5 + 's';
+            sakura.style.animationDuration = duration;
+            const endX = (Math.random() - 0.5) * 400 + 'px'; 
+            const endY = window.innerHeight + 100 + 'px'; 
+            sakura.style.setProperty('--end-x', endX);
+            sakura.style.setProperty('--end-y', endY);
+            document.body.appendChild(sakura);
+            setTimeout(() => { sakura.remove(); }, parseFloat(duration) * 1000);
+        }
+        for(let i=0; i<30; i++) { spawnSakura(true); }
+        setInterval(() => { spawnSakura(false); }, 200);
+
+        // ==========================================
+        // 2. 爱心绘制
+        // ==========================================
+        const canvas = document.getElementById('heart-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let heartPoints = []; 
+        let progress = 0;
+        const drawSpeed = 0.3; 
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            calcHeartPoints();
+        }
+        window.addEventListener('resize', resize);
+
+        function calcHeartPoints() {
+            heartPoints = [];
+            const r = Math.min(width, height) / 35; 
+            for (let t = 0; t <= Math.PI; t += 0.01) {
+                let x = 16 * Math.pow(Math.sin(t), 3);
+                let y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+                heartPoints.push({ x: x * r, y: -y * r });
+            }
+        }
+
+        function renderHeart() {
+            ctx.clearRect(0, 0, width, height);
+            const cx = width / 2;
+            const cy = height / 2;
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            let gradient = ctx.createLinearGradient(0, 0, 0, height);
+            gradient.addColorStop(0, '#ff9a9e');
+            gradient.addColorStop(1, '#fecfef');
+            ctx.strokeStyle = gradient;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#ffc1e0';
+            ctx.beginPath();
+            let currentIdx = Math.floor(progress);
+            if (heartPoints.length > 0) {
+                ctx.moveTo(cx + heartPoints[0].x, cy + heartPoints[0].y);
+                for (let i = 0; i < currentIdx && i < heartPoints.length; i++) {
+                    ctx.lineTo(cx + heartPoints[i].x, cy + heartPoints[i].y);
+                }
+            }
+            ctx.stroke(); 
+            ctx.beginPath();
+            if (heartPoints.length > 0) {
+                ctx.moveTo(cx - heartPoints[0].x, cy + heartPoints[0].y); 
+                for (let i = 0; i < currentIdx && i < heartPoints.length; i++) {
+                    ctx.lineTo(cx - heartPoints[i].x, cy + heartPoints[i].y); 
+                }
+            }
+            ctx.stroke();
+            if (currentIdx < heartPoints.length) {
+                let p = heartPoints[currentIdx];
+                ctx.fillStyle = '#fff';
+                ctx.shadowBlur = 15;
+                ctx.beginPath(); ctx.arc(cx + p.x, cy + p.y, 3, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(cx - p.x, cy + p.y, 3, 0, Math.PI*2); ctx.fill();
+            }
+            progress += drawSpeed;
+            if (progress > heartPoints.length + 150) { progress = 0; }
+            requestAnimationFrame(renderHeart);
+        }
+        resize();
+        renderHeart();
+
+
+        // ==========================================
+        // 3. 3D 相册 & 音乐 (已修改音乐逻辑)
+        // ==========================================
+        const carousel = document.getElementById('carousel');
+        const scene = document.getElementById('scene');
+        let isCube = false;
+        const cardWidth = 200;
+        
+        function initCarousel() {
+            carousel.innerHTML = '';
+            imgUrls.forEach((url, index) => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                const img = document.createElement('img');
+                img.src = url;
+                card.appendChild(img);
+                carousel.appendChild(card);
+            });
+            toRing();
+        }
+
+        function toRing() {
+            const cards = document.querySelectorAll('.card');
+            const count = cards.length;
+            const angleStep = 360 / count;
+            const radius = Math.round((cardWidth / 2) / Math.tan(Math.PI / count)) + 60;
+            cards.forEach((card, index) => {
+                card.style.transform = `rotateY(${index * angleStep}deg) translateZ(${radius}px)`;
+                card.style.opacity = '1';
+            });
+        }
+
+        function toCube() {
+            const cards = document.querySelectorAll('.card');
+            const halfSize = cardWidth / 2;
+            const transforms = [
+                `translateZ(${halfSize}px)`, 
+                `rotateY(180deg) translateZ(${halfSize}px)`, 
+                `rotateY(90deg) translateZ(${halfSize}px)`, 
+                `rotateY(-90deg) translateZ(${halfSize}px)`, 
+                `rotateX(90deg) translateZ(${halfSize}px)`, 
+                `rotateX(-90deg) translateZ(${halfSize}px)` 
+            ];
+            cards.forEach((card, index) => {
+                if (index < 6) {
+                    card.style.transform = transforms[index];
+                    card.style.opacity = '1';
+                } else {
+                    card.style.transform = `translateZ(0px) scale(0.1)`;
+                    card.style.opacity = '0';
+                }
+            });
+        }
+
+        // 点击场景变换形状（这也会触发body的点击，但因为我们逻辑是“只播放不停止”，所以没冲突）
+        scene.addEventListener('click', () => {
+            isCube = !isCube;
+            isCube ? toCube() : toRing();
+        });
+
+        // -----------------------------------------------------------
+        // [修改后的音乐控制逻辑]
+        // -----------------------------------------------------------
+        const audio = document.getElementById('bgm');
+        const musicBtn = document.getElementById('music-btn');
+        let isPlaying = false;
+
+        // 定义一个专门用来“开启播放”的函数
+        function startMusicSafe() {
+            if (!isPlaying) {
+                audio.play().then(() => {
+                    isPlaying = true;
+                    musicBtn.innerText = "⏸ 暂停音乐";
+                }).catch(() => {
+                    console.log("等待用户交互来播放音乐...");
+                });
+            }
+            // 如果已经在播放(isPlaying == true)，则什么都不做，保持播放状态
+        }
+
+        // 1. 按钮功能：依然保留手动开关的权力（万一用户想关掉）
+        musicBtn.addEventListener('click', (e) => {
+            e.stopPropagation(); // 阻止冒泡，避免触发 body 的点击
+            if (isPlaying) {
+                audio.pause();
+                isPlaying = false;
+                musicBtn.innerText = "🎵 播放音乐";
+            } else {
+                startMusicSafe();
+            }
+        });
+
+        // 2. 屏幕点击功能：只播放，不关闭
+        document.body.addEventListener('click', function() {
+            startMusicSafe();
+        });
+
+        initCarousel();
+    </script>
+</body>
+</html>
